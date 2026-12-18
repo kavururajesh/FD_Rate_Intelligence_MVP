@@ -1,0 +1,293 @@
+# =====================================================================================================================================
+#  THE ONE BANK CONFIGURATION  -  every institution, its pages, its scraper and whether it is collected.
+# =====================================================================================================================================
+#  Switch a bank on/off ............ set  enabled: true / false  on the bank (all its sources) or on one source. No code change.
+#  Add a bank ...................... 1) write src/scrapers/banks/<scraper>.py (contract: src/scrapers/common/schema.py)
+#                                    2) add an entry below with  scraper: <scraper>  and its URLs. Nothing else changes.
+#  Values in `collection` are defaults; an environment variable in .env wins (COLLECT_WORKERS, COLLECT_PER_HOST, COLLECT_RETRIES,
+#  COLLECT_TOTAL_DEADLINE_S, SCRAPER_TIMEOUT_S, SCRAPER_CACHE_MAX_AGE_H, COLLECT_LLM_LIMIT).
+#
+#  Bank fields    id, name, enabled, wave, base_url, rate_page, domains (the only hosts PDF discovery may contact), scraper,
+#                 timeout_s (one scraper run), separate_institution (needs business approval), note
+#  Source fields  id, product, status (current | proxy | default_table | stale), url, enabled, filter (which rows of the scraper output
+#                 belong to this source), expect (min_rows ...), note. Optional: scraper (overrides the bank's; '' = generic reader),
+#                 kind (browser | html | pdf, generic reader only), discover_from / want / pinned_url (find today's PDF on a permanent page).
+# =====================================================================================================================================
+
+collection:                    # how a refresh runs
+  workers: 4                   # banks read at the same time (1 = one by one)
+  per_host: 1                  # simultaneous requests to the SAME website (politeness)
+  retries: 2                   # extra attempts after a temporary network error (timeout, reset, HTTP 5xx/429)
+  total_deadline_s: 900        # a refresh never waits longer than this for a hung bank
+  scraper_timeout_s: 300       # default limit for one scraper run (a bank can override it with timeout_s)
+  cache_max_age_h: 72          # if a bank cannot be read, its last VERIFIED scrape (up to this age) is used and flagged
+  llm_limit: 2                 # simultaneous language-model calls while the generic reader learns a layout
+
+banks:
+# ---------------------------------------------------------------- wave 1: shared by the business
+- id: sber
+  name: Sberbank
+  enabled: true
+  wave: 1
+  base_url: https://sber.bank.in/
+  domains: [sber.bank.in]
+  scraper: sber
+  note: Our own rates. A refresh is blocked if these cannot be read.
+  sources:
+  - {id: sber_corporate, product: corporate, status: current, url: 'https://sber.bank.in/bank-services/fixed-deposit-for-corporate-clients', expect: {min_rows: 20},
+     note: 'Corporate FD page: one table, two amount slabs (less than INR 3 crore | INR 3 crore and above). Confirmed by the business on 16-Dec-2026.'}
+  - {id: sber_noncallable, product: noncallable, status: current, kind: browser, scraper: '', enabled: false,
+     url: 'https://sber.bank.in/customer-information/tariffs-and-conditions',
+     note: 'RESERVED: Sberbank does not publish a non-callable corporate FD today, so non-callable shows Not Available for Sberbank. When it is officially published, give this source its table (set enabled: true and a scraper/filter) - no other change is needed.'}
+  - {id: sber_tariffs, product: tariffs_page, status: current, kind: browser, scraper: '', enabled: false,
+     url: 'https://sber.bank.in/customer-information/tariffs-and-conditions',
+     note: 'General tariffs page. Reference only - the corporate FD page is the rate source.'}
+
+- id: hdfc
+  name: HDFC
+  enabled: true
+  wave: 1
+  base_url: https://www.hdfc.bank.in/
+  domains: [hdfc.bank.in]
+  scraper: hdfc
+  note: >-
+    Reachable from the office network; blocked from the Russian VPN exit. HDFC refuses a HEADLESS browser (CloudFront 403): keep
+    SCRAPER_HEADED=true. Large-deposit table is a proxy (label says Domestic/NRE/NRO).
+  sources:
+  - {id: hdfc_withdrawable, product: withdrawable, status: proxy, url: 'https://www.hdfc.bank.in/interest-rates', filter: {table_no: 1}, expect: {min_rows: 60},
+     note: 'Shared URL: https://www.hdfc.bank.in/fixed-deposit/fd-interest-rate . The scraper reads the page tested on the Sber office network.'}
+  - {id: hdfc_nonwithdrawable, product: nonwithdrawable, status: proxy, url: 'https://www.hdfc.bank.in/interest-rates', filter: {table_no: 2}, expect: {min_rows: 60},
+     enabled: false, note: 'Same page, second table: non-withdrawable deposits of Rs 2 Cr and above. Verified 14-Nov-2026. Off until the business confirms it should be compared.'}
+
+- id: icici
+  name: ICICI
+  enabled: true
+  wave: 1
+  base_url: https://www.icici.bank.in/
+  domains: [icici.bank.in]
+  scraper: icici
+  verify: {reader: tabs}
+  note: Official Corporate FD page - nine deposit-amount tabs; Callable FD and (from Rs 3 Cr) Non Callable FD side by side. Corporate rates only.
+  sources:
+  - {id: icici_callable, product: callable, status: current, url: 'https://www.icici.bank.in/business-banking/fixed-deposit/fd-interest-rates',
+     filter: {product: callable, citizen: general}, expect: {min_rows: 60},
+     note: 'Official Corporate FD rates page (business banking), one Callable FD column per amount tab. Verified 01-Dec-2026.'}
+  - {id: icici_noncallable, product: noncallable, status: current, url: 'https://www.icici.bank.in/business-banking/fixed-deposit/fd-interest-rates',
+     filter: {product: noncallable, citizen: general}, expect: {min_rows: 30},
+     note: 'Same page, Non Callable FD column (Rs 3 Cr and above). Verified 01-Dec-2026.'}
+
+- id: sbi
+  name: SBI
+  enabled: true
+  wave: 1
+  base_url: https://sbi.bank.in/
+  domains: [sbi.bank.in]
+  scraper: sbi
+  verify: {reader: sbi}
+  note: Rs 3-25 Cr table on the page; one PDF per larger band, found from the band headings.
+  sources:
+  - {id: sbi_callable, product: callable, status: current, url: 'https://sbi.bank.in/web/interest-rates/deposit-rates/domestic-bulk-term-deposits',
+     filter: {product: callable, customer: public}, expect: {min_rows: 20}}
+  - {id: sbi_noncallable, product: noncallable, status: current, url: 'https://sbi.bank.in/web/interest-rates/deposit-rates/domestic-bulk-term-deposits',
+     filter: {product: noncallable, customer: public}, expect: {min_rows: 8}}
+
+- id: idfc
+  name: IDFC FIRST
+  enabled: true
+  wave: 1
+  base_url: https://www.idfcfirst.bank.in/
+  domains: [idfcfirst.bank.in]
+  scraper: idfc
+  verify: {reader: pdf}
+  note: >-
+    One PDF, four tables. The PDF name carries its date, so the scraper finds the current Rs 3 Cr+ sheet on the official rate page
+    (https://www.idfcfirst.bank.in/interest-rate) on every run. Verified 01-Dec-2026: sheet wef 02-Dec-2026.
+  sources:
+  - {id: idfc_callable, product: callable, status: current, filter: {product: callable}, expect: {min_rows: 100},
+     discover_from: 'https://www.idfcfirst.bank.in/interest-rate', url: 'https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/interest-rate/Interest-rates-on-deposits-Rs-3-crs-and-above-wef-02-12-2026.pdf'}
+  - {id: idfc_noncallable, product: noncallable, status: current, filter: {product: noncallable}, expect: {min_rows: 100},
+     discover_from: 'https://www.idfcfirst.bank.in/interest-rate', url: 'https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/interest-rate/Interest-rates-on-deposits-Rs-3-crs-and-above-wef-02-12-2026.pdf'}
+
+- id: rbl
+  name: RBL
+  enabled: true
+  wave: 1
+  base_url: https://www.rbl.bank.in/
+  rate_page: https://www.rbl.bank.in/interest-rates?tab=fixed-deposit
+  domains: [rbl.bank.in]
+  scraper: rbl
+  verify: {reader: pdf}
+  note: One official bulk-FD PDF per customer type (www.rbl.bank.in/interest-rates); corporates = Non-Financial customers, callable and non-callable side by side (23 tenors x 10 slabs each).
+  sources:
+  - {id: rbl_callable, product: callable, status: current, url: 'https://webassets.rbl.bank.in/document/bulk-fixed-deposit-rates/non-financial-customers.pdf', filter: {product: callable}, expect: {min_rows: 200},
+     note: 'One PDF for non-financial (corporate) customers, callable columns on the left. Old per-product PDFs withdrawn (403). Verified 01-Dec-2026.'}
+  - {id: rbl_noncallable, product: noncallable, status: current, url: 'https://webassets.rbl.bank.in/document/bulk-fixed-deposit-rates/non-financial-customers.pdf', filter: {product: noncallable}, expect: {min_rows: 200},
+     note: 'Same PDF, non-callable columns on the right. Verified 01-Dec-2026.'}
+
+# ---------------------------------------------------------------- wave 2: dedicated scrapers, verified cell by cell on 14-Nov-2026
+- id: axis
+  name: Axis
+  enabled: true
+  wave: 2
+  base_url: https://www.axis.bank.in/
+  rate_page: https://www.axis.bank.in/deposits/fixed-deposits/fd-interest-rates
+  domains: [axis.bank.in]
+  scraper: axis
+  verify: {reader: pdf}
+  note: Current "3 crores and above" and "Fixed Deposit Plus" PDFs are found on the rate page each time (dated file names). Verified 416/416 rates.
+  sources:
+  - {id: axis_callable, verify: {link: 'domestic-fixed-deposit-interest-rates-3-crores-and-above-(?!for)[^"?#<>]*\.pdf'}, product: callable, status: current, url: 'https://www.axis.bank.in/deposits/fixed-deposits/fd-interest-rates',
+     filter: {product: callable, customer: general}, expect: {min_rows: 80}}
+  - {id: axis_noncallable, verify: {link: 'domestic-fixed-deposits-plus-[^"?#<>]*\.pdf'}, product: noncallable, status: current, url: 'https://www.axis.bank.in/deposits/fixed-deposits/fd-interest-rates',
+     filter: {product: noncallable}, expect: {min_rows: 70}, note: 'Fixed Deposit Plus = premature withdrawal not permitted.'}
+
+- id: kotak
+  name: Kotak Mahindra
+  enabled: true
+  wave: 2
+  base_url: https://www.kotak.bank.in/
+  rate_page: https://www.kotak.bank.in/en/rates.html
+  domains: [kotak.bank.in]
+  scraper: kotak
+  note: The tables are built by the page scripts, so the scraper opens the page in Edge. Regular (non-senior) rates. Verified 169/169 rates.
+  sources:
+  - {id: kotak_callable, product: callable, status: current, url: 'https://www.kotak.bank.in/en/rates.html', filter: {product: callable}, expect: {min_rows: 60}}
+  - {id: kotak_noncallable, product: noncallable, status: current, url: 'https://www.kotak.bank.in/en/rates.html', filter: {product: noncallable}, expect: {min_rows: 30}}
+
+- id: indusind
+  name: IndusInd
+  enabled: true
+  wave: 2
+  base_url: https://www.indusind.bank.in/
+  rate_page: https://www.indusind.bank.in/in/en/personal/rates.html
+  domains: [indusind.bank.in]
+  scraper: indusind
+  verify: {reader: pdf}
+  note: >-
+    The FD rate page shows only deposits below Rs 3 Cr; the bulk card rates for non-financial entities are PDFs linked from the all-rates
+    page. Each sheet is valid for a few days and is refreshed by the bank. Verified 418/418 rates.
+  sources:
+  - {id: indusind_callable, verify: {link: '/withdrawable-fixed-deposit-rate-applicable-to-non-financial[^"?#<>]*\.pdf'}, product: callable, status: current, url: 'https://www.indusind.bank.in/in/en/personal/rates.html',
+     filter: {product: callable}, expect: {min_rows: 120}}
+  - {id: indusind_noncallable, verify: {link: '/non-withdrawable-fixed-deposit-rate-applicable-to-non-financial[^"?#<>]*\.pdf'}, product: noncallable, status: current, url: 'https://www.indusind.bank.in/in/en/personal/rates.html',
+     filter: {product: noncallable}, expect: {min_rows: 120}}
+
+- id: pnb
+  name: PNB
+  enabled: true
+  wave: 2
+  base_url: https://pnb.bank.in/
+  rate_page: https://pnb.bank.in/interest-rates-bulk-deposit.html
+  domains: [pnb.bank.in]
+  scraper: pnb
+  verify: {reader: pdf_viewer}
+  note: >-
+    Bulk deposits ABOVE Rs 10 Cr only (the page PDF). Non-Financial Entity rates are used (companies); Retail and Other Legal Entity rates
+    are also read. Do NOT use PNB Housing (separate institution). Verified 405/405 rates.
+  sources:
+  - {id: pnb_callable, product: callable, status: current, url: 'https://pnb.bank.in/interest-rates-bulk-deposit.html',
+     filter: {product: callable, customer: non_financial}, expect: {min_rows: 50}}
+  - {id: pnb_noncallable, product: noncallable, status: current, url: 'https://pnb.bank.in/interest-rates-bulk-deposit.html',
+     filter: {product: noncallable, customer: non_financial}, expect: {min_rows: 25}}
+
+- id: bob
+  name: Bank of Baroda
+  enabled: true
+  wave: 2
+  base_url: https://bankofbaroda.bank.in/
+  rate_page: https://bankofbaroda.bank.in/interest-rate-and-service-charges/deposits-interest-rates/fixed-deposits-callable-and-non-callable-upto-ten-crores
+  domains: [bankofbaroda.bank.in]
+  scraper: bob
+  timeout_s: 600                # Bank of Baroda: the site resets connections now and then (10054); the scraper may take longer while it retries
+  verify: {pages: ['https://bankofbaroda.bank.in/interest-rate-and-service-charges/deposits-interest-rates/fixed-deposits-callable-and-non-callable-upto-ten-crores', 'https://bankofbaroda.bank.in/interest-rate-and-service-charges/deposits-interest-rates/fixed-deposits-callable-and-non-callable-above-ten-crores']}
+  note: Two pages (3-10 Cr and above 10 Cr). Callable = Domestic Term Deposits, non-callable = Baroda Advantage Fixed Deposit. Verified 261/261 rates.
+  sources:
+  - {id: bob_callable, product: callable, status: current, filter: {product: callable}, expect: {min_rows: 100},
+     url: 'https://bankofbaroda.bank.in/interest-rate-and-service-charges/deposits-interest-rates/fixed-deposits-callable-and-non-callable-upto-ten-crores'}
+  - {id: bob_noncallable, product: noncallable, status: current, filter: {product: noncallable}, expect: {min_rows: 50},
+     url: 'https://bankofbaroda.bank.in/interest-rate-and-service-charges/deposits-interest-rates/fixed-deposits-callable-and-non-callable-above-ten-crores'}
+
+- id: psb
+  name: Punjab & Sind
+  enabled: true
+  wave: 2
+  base_url: https://punjabandsind.bank.in/
+  rate_page: https://punjabandsind.bank.in/module/bulk-deposit-rates
+  domains: [punjabandsind.bank.in]
+  scraper: psb
+  verify: {reader: pdf, link: '[^"<>]*bulk_deposit_rate/[^"<>]*\.pdf'}
+  note: The current bulk PDF is found on the rate page each time (Hindi labels, read by number and unit). Excludes financial institutions. Verified 136/136 rates.
+  sources:
+  - {id: psb_callable, product: callable, status: current, url: 'https://punjabandsind.bank.in/module/bulk-deposit-rates', filter: {product: callable}, expect: {min_rows: 60}}
+  - {id: psb_noncallable, product: noncallable, status: current, url: 'https://punjabandsind.bank.in/module/bulk-deposit-rates', filter: {product: noncallable}, expect: {min_rows: 24}}
+
+- id: hsbc
+  name: HSBC
+  enabled: true
+  wave: 2
+  base_url: https://www.hsbc.bank.in/
+  rate_page: https://www.hsbc.bank.in/accounts/products/fixed-deposits/
+  domains: [hsbc.bank.in]
+  scraper: hsbc
+  verify: {reader: pdf}
+  note: >-
+    Daily rate sheet for residents by amount (INR 30 M = Rs 3 Cr and above). Personal-banking page: corporate applicability NOT confirmed,
+    so the sources are marked proxy. Verified 1324/1324 rates.
+  sources:
+  - {id: hsbc_callable, product: callable, status: proxy, url: 'https://www.hsbc.bank.in/content/dam/hsbc/in/documents/accounts/fixed-deposits/rate-sheet.pdf',
+     filter: {product: callable, customer: general}, expect: {min_rows: 300}}
+  - {id: hsbc_noncallable, product: noncallable, status: proxy, url: 'https://www.hsbc.bank.in/content/dam/hsbc/in/documents/accounts/fixed-deposits/rate-sheet.pdf',
+     filter: {product: noncallable}, expect: {min_rows: 200}}
+
+- id: au
+  name: AU SFB
+  enabled: true
+  wave: 2
+  base_url: https://www.au.bank.in/
+  rate_page: https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates
+  domains: [au.bank.in]
+  scraper: au
+  note: Bulk page (not the retail PDF). Non-financial depositor rates are used; financial-institution rates are also read. Verified 897/897 rates.
+  sources:
+  - {id: au_callable, product: callable, status: current, url: 'https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates',
+     filter: {product: callable, customer: non_financial}, expect: {min_rows: 180}}
+  - {id: au_noncallable, product: noncallable, status: current, url: 'https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates',
+     filter: {product: noncallable}, expect: {min_rows: 180}}
+
+- id: bom
+  name: Bank of Maharashtra
+  enabled: true
+  wave: 2
+  base_url: https://bankofmaharashtra.bank.in/
+  rate_page: https://bankofmaharashtra.bank.in/domestic-term-deposits
+  domains: [bankofmaharashtra.bank.in]
+  scraper: bom
+  note: Bulk tables 3-10 Cr and above 10 Cr. Non-callable is not offered for 3-10 Cr. Verified 72/72 rates.
+  sources:
+  - {id: bom_callable, product: callable, status: current, url: 'https://bankofmaharashtra.bank.in/domestic-term-deposits', filter: {product: callable}, expect: {min_rows: 30}}
+  - {id: bom_noncallable, product: noncallable, status: current, url: 'https://bankofmaharashtra.bank.in/domestic-term-deposits', filter: {product: noncallable}, expect: {min_rows: 15}}
+
+- id: canara
+  name: Canara
+  enabled: true
+  wave: 2
+  base_url: https://www.canarabank.bank.in/
+  rate_page: https://www.canarabank.bank.in/term-deposits-rate-of-interest-p.a.
+  domains: [canarabank.bank.in]
+  scraper: canara
+  note: Bulk deposit tables (callable / non-callable), 9 slabs from 3 Cr. Verified 243/243 rates.
+  sources:
+  - {id: canara_callable, product: callable, status: current, url: 'https://www.canarabank.bank.in/term-deposits-rate-of-interest-p.a.', filter: {product: callable}, expect: {min_rows: 80}}
+  - {id: canara_noncallable, product: noncallable, status: current, url: 'https://www.canarabank.bank.in/term-deposits-rate-of-interest-p.a.', filter: {product: noncallable}, expect: {min_rows: 60}}
+
+# ---------------------------------------------------------------- separate institution (needs business approval)
+- id: pnbhousing
+  name: PNB Housing Finance
+  enabled: false
+  wave: 3
+  base_url: https://www.pnbhousing.com/
+  domains: [pnbhousing.com]
+  separate_institution: true
+  note: A housing-finance company, not PNB the bank. Needs explicit business approval before it is compared with banks.
+  sources:
+  - {id: pnbhousing_fd, product: fd, status: proxy, kind: browser, url: 'https://www.pnbhousing.com/fixed-deposit/interests-rates', expect: {min_rows: 5}}

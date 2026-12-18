@@ -1,0 +1,19 @@
+# Standard deposit-amount slabs used by every table, chart, heatmap, simulation and AI answer (edit here - no code change).
+# Rs crore. A slab is [from, to): 'from' included, 'to' excluded; leave 'to' empty for "and above".
+# 'at' is the typical deposit used for the chart value: each bank's EXACT published rate for a deposit of this size
+# (read from the bank's own slab - never averaged, never the highest). 'at' is strictly inside the slab and not on any bank's boundary.
+# Each bank keeps its own original slabs. If a bank pays more than one rate inside a standard slab, the app shows the exact
+# sub-ranges (for example "Rs 20-24.75 Cr 5.5% / Rs 24.75-25 Cr 4%") on the charts, tables and AI answers.
+buckets:
+  - {from: 0,    to: 3,    at: 2}        # below the bulk-deposit threshold (Rs 3 crore)
+  - {from: 3,    to: 5,    at: 4.25}
+  - {from: 5,    to: 10,   at: 7.25}
+  - {from: 10,   to: 12.5, at: 11.5}
+  - {from: 12.5, to: 15,   at: 13.75}
+  - {from: 15,   to: 20,   at: 17.5}
+  - {from: 20,   to: 25,   at: 22.5}
+  - {from: 25,   to: 30,   at: 28.5}
+  - {from: 30,   to: 50,   at: 45}
+  - {from: 50,   to: 75,   at: 65}       # split at Rs 75 Cr: Sberbank's own price step
+  - {from: 75,   to: 100,  at: 85}
+  - {from: 100,  to: ,     at: 175}      # Rs 100 crore and above

@@ -1,0 +1,35 @@
+# python / node
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+web/node_modules/
+
+# secrets and certificates: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.crt.txt
+chain_pem.txt
+
+# runtime data created by the app (rebuilt on every refresh)
+# everything the app writes at run time: datasets, scraper cache, users.json (password hashes), session secret, audit log
+
+samples/.drift
+logs/
+# output/ is committed on purpose: it holds the extracted bank data (private repository)
+.vscode/
+.idea/
+*.log
+
+# runtime data and media (not code)
+data/
+*.mp3
+*.mp4
+
+
+# Dated backups written by raw-update (the original workbook stays in samples/ and in git history)
+samples/archive/

@@ -1,0 +1,21 @@
+source_id,bank,product,series,status,effective,amt_label,tenor_label,amt_lo,amt_hi,d_lo,d_hi,rate
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,7–14 days,0.0,3.0,7,14,0.25
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,7–14 days,3.0,1000000000.0,7,14,3.75
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,15–30 days,0.0,3.0,15,30,0.5
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,15–30 days,3.0,1000000000.0,15,30,4.75
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,31–90 days,0.0,3.0,31,90,0.75
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,31–90 days,3.0,1000000000.0,31,90,6.0
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,91–180 days,0.0,3.0,91,180,5.0
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,91–180 days,3.0,1000000000.0,91,180,6.0
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,181–240 days,0.0,3.0,181,240,1.25
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,181–240 days,3.0,1000000000.0,181,240,6.0
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,241 days–<1 year,0.0,3.0,241,364,1.25
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,241 days–<1 year,3.0,1000000000.0,241,364,4.5
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,1–<2 years,0.0,3.0,365,729,2.7
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,1–<2 years,3.0,1000000000.0,365,729,4.0
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,2–<3 years,0.0,3.0,730,1094,2.75
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,2–<3 years,3.0,1000000000.0,730,1094,4.0
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,3–<5 years,0.0,3.0,1095,1824,2.75
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,3–<5 years,3.0,1000000000.0,1095,1824,4.0
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,<₹3Cr,5–<10 years,0.0,3.0,1825,3649,2.75
+sber_corporate,Sberbank,corporate,Sberbank corporate,current,2026-12-16,₹3Cr and above,5–<10 years,3.0,1000000000.0,1825,3649,4.0

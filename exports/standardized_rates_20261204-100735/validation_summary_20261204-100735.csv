@@ -1,0 +1,33 @@
+bank,deposit_type,original_records,matrix_cells,cells_with_a_rate,cells_not_available,status,rate_type,effective_dates,snapshot_date,run_id,source_url,needs_business_confirmation
+Sberbank,callable,60,132,120,12,stale,Older rate carried forward - Live extraction PENDING (page not reachable from this network),2026-10-21,2026-12-04,20261204-100735,https://sber.bank.in/customer-information/tariffs-and-conditions,YES
+AU SFB,callable,276,132,121,11,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates,no
+Axis,callable,144,132,121,11,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.axis.bank.in/deposits/fixed-deposits/fd-interest-rates,no
+Bank of Baroda,callable,179,132,103,29,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://bankofbaroda.bank.in/interest-rate-and-service-charges/deposits-interest-rates/fixed-deposits-callable-and-non-callable-upto-ten-crores,no
+Bank of Maharashtra,callable,72,132,121,11,current,Official corporate rate,"2026-12-03, 2026-12-04",2026-12-04,20261204-100735,https://bankofmaharashtra.bank.in/domestic-term-deposits,no
+Canara,callable,165,132,121,11,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.canarabank.bank.in/term-deposits-rate-of-interest-p.a.,no
+HDFC,callable,187,132,110,22,proxy,Bulk-deposit table used as proxy - business confirmation needed,2026-12-04,2026-12-04,20261204-100735,https://www.hdfc.bank.in/interest-rates,YES
+HSBC,callable,494,132,99,33,proxy,Bulk-deposit table used as proxy - business confirmation needed,2026-12-04,2026-12-04,20261204-100735,https://www.hsbc.bank.in/content/dam/hsbc/in/documents/accounts/fixed-deposits/rate-sheet.pdf,YES
+ICICI,callable,113,132,132,0,current,Official corporate rate,2026-12-03,2026-12-04,20261204-100735,https://www.icici.bank.in/business-banking/fixed-deposit/fd-interest-rates,no
+IDFC FIRST,callable,119,132,121,11,current,Official corporate rate,2026-12-02,2026-12-04,20261204-100735,https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/interest-rate/Interest-rates-on-deposits-Rs-3-crs-and-above-wef-02-12-2026.pdf,no
+IndusInd,callable,209,132,121,11,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.indusind.bank.in/in/en/personal/rates.html,no
+Kotak Mahindra,callable,113,132,101,31,current,Official corporate rate,"2026-11-04, 2026-12-04",2026-12-04,20261204-100735,https://www.kotak.bank.in/en/rates.html,no
+PNB,callable,90,132,99,33,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://pnb.bank.in/interest-rates-bulk-deposit.html,no
+Punjab & Sind,callable,96,132,121,11,current,Official corporate rate,2026-12-02,2026-12-04,20261204-100735,https://punjabandsind.bank.in/module/bulk-deposit-rates,no
+RBL,callable,230,132,121,11,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://webassets.rbl.bank.in/document/bulk-fixed-deposit-rates/non-financial-customers.pdf,no
+SBI,callable,89,132,121,11,current,Official corporate rate,"2026-10-19, 2026-12-04",2026-12-04,20261204-100735,https://sbi.bank.in/web/interest-rates/deposit-rates/domestic-bulk-term-deposits,no
+Sberbank,noncallable,0,132,0,132,-,-,-,2026-12-04,20261204-100735,-,no
+AU SFB,noncallable,276,132,121,11,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates,no
+Axis,noncallable,128,132,99,33,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.axis.bank.in/deposits/fixed-deposits/fd-interest-rates,no
+Bank of Baroda,noncallable,82,132,37,95,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://bankofbaroda.bank.in/interest-rate-and-service-charges/deposits-interest-rates/fixed-deposits-callable-and-non-callable-above-ten-crores,no
+Bank of Maharashtra,noncallable,40,132,72,60,current,Official corporate rate,2026-12-03,2026-12-04,20261204-100735,https://bankofmaharashtra.bank.in/domestic-term-deposits,no
+Canara,noncallable,132,132,99,33,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.canarabank.bank.in/term-deposits-rate-of-interest-p.a.,no
+HDFC,noncallable,0,132,0,132,-,-,-,2026-12-04,20261204-100735,-,no
+HSBC,noncallable,336,132,77,55,proxy,Bulk-deposit table used as proxy - business confirmation needed,2026-12-04,2026-12-04,20261204-100735,https://www.hsbc.bank.in/content/dam/hsbc/in/documents/accounts/fixed-deposits/rate-sheet.pdf,YES
+ICICI,noncallable,104,132,121,11,current,Official corporate rate,2026-12-03,2026-12-04,20261204-100735,https://www.icici.bank.in/business-banking/fixed-deposit/fd-interest-rates,no
+IDFC FIRST,noncallable,119,132,121,11,current,Official corporate rate,2026-12-02,2026-12-04,20261204-100735,https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/interest-rate/Interest-rates-on-deposits-Rs-3-crs-and-above-wef-02-12-2026.pdf,no
+IndusInd,noncallable,209,132,121,11,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.indusind.bank.in/in/en/personal/rates.html,no
+Kotak Mahindra,noncallable,56,132,49,83,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://www.kotak.bank.in/en/rates.html,no
+PNB,noncallable,45,132,45,87,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://pnb.bank.in/interest-rates-bulk-deposit.html,no
+Punjab & Sind,noncallable,40,132,55,77,current,Official corporate rate,2026-12-02,2026-12-04,20261204-100735,https://punjabandsind.bank.in/module/bulk-deposit-rates,no
+RBL,noncallable,230,132,121,11,current,Official corporate rate,2026-12-04,2026-12-04,20261204-100735,https://webassets.rbl.bank.in/document/bulk-fixed-deposit-rates/non-financial-customers.pdf,no
+SBI,noncallable,69,132,75,57,current,Official corporate rate,"2026-10-19, 2026-12-04",2026-12-04,20261204-100735,https://sbi.bank.in/web/interest-rates/deposit-rates/domestic-bulk-term-deposits,no

@@ -1,0 +1,17 @@
+# Standard deposit-period bands used by the "Deposit period" filter and every chart, table and AI answer built on it (edit here - no code change).
+# Days. A band is [from, to] inclusive ('from' and 'to' are both days a bank can publish a rate for); leave 'to' empty for "from this day only".
+# 'at' is the day each bank's EXACT published rate is read at: strictly inside the band. It is not one of the exact days of the
+# Sberbank period chart (7, 14, 30, 45, 60, 75, 89, 90, 91, 120, 150, 180, 210, 240, 270, 365, 540, 730 ...) so labels never clash.
+# Bands follow Sberbank's own published tenor ranges, so a period never straddles a Sberbank rate change.
+bands:
+  - {from: 7,    to: 14,   at: 10,   label: 7-14 days}
+  - {from: 15,   to: 30,   at: 22,   label: 15-30 days}
+  - {from: 31,   to: 90,   at: 66,   label: 31-90 days}
+  - {from: 91,   to: 180,  at: 135,  label: 91-180 days}
+  - {from: 181,  to: 240,  at: 215,  label: 181-240 days}
+  - {from: 241,  to: 364,  at: 300,  label: 241 days to under 1 year}
+  - {from: 365,  to: 729,  at: 450,  label: 1 year to under 2 years}
+  - {from: 730,  to: 1094, at: 913,  label: 2 years to under 3 years}
+  - {from: 1095, to: 1824, at: 1460, label: 3 years to under 5 years}
+  - {from: 1825, to: 3649, at: 2738, label: 5 years to under 10 years}
+  - {from: 3650, to: 3650, at: 3650, label: Exactly 10 years}
