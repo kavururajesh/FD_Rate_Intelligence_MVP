@@ -46,7 +46,7 @@ run_refresh_silent.bat          the same, for Windows Task Scheduler (daily); lo
 ```
 Each refresh reads every bank page or PDF, checks the rates and puts them in one standard table. Then:
 - **Clean run** - published automatically. Live screens show it at once.
-- **Run with warnings** (for example a big rate move) - waits for review. Approve it with `python -m src.main approve RUN_ID`.
+- **Run with warnings** (for example a bank page that could not be read, or a big rate move) - also published automatically; the warnings stay on the run. To make such runs wait for a person instead, set `AUTO_PUBLISH_FLAGGED=false` in `.env` and approve them with `python -m src.main approve RUN_ID`.
 - **Blocked run** - not published. This happens when Sberbank's own page cannot be read. The last published Live data stays.
 
 Use the office network: some bank sites refuse connections from a VPN. "Check connection" on the Overview tab shows which pages open.

@@ -11,10 +11,12 @@ from pydantic import BaseModel
 from src.api.routes import svc
 from src.api.security import require_viewer
 from src.config import settings as S
+from src.config.logging_config import get_logger
 from src.domain.parsing import fmt_day
 from src.utils.helpers import clean
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_viewer)])
+log = get_logger(__name__)
 
 STATUS_HELP = {
     "current": "Official corporate rates",
@@ -63,7 +65,7 @@ def _need_data(mode="live", run_id=None, date=None):
     if df is None or df.empty:
         raise HTTPException(
             404,
-            "no live data yet - it appears after the daily scheduled refresh; switch to Raw meanwhile"
+            "no rates yet - they appear after the daily scheduled refresh"
             if mode == "live"
             else "the raw workbook is not available",
         )
@@ -89,6 +91,14 @@ def _statuses(df, raw: str | None) -> list[str]:
     present = [s for s in S.STATUSES if s in set(df.status)]
     picked = [s for s in (raw or "").split(",") if s in present] if raw is not None else [s for s in S.DEFAULT_STATUSES if s in present]
     return list(dict.fromkeys(["current"] + picked))
+
+
+def _refresh_report() -> dict:
+    try:
+        return svc.refresh_report()
+    except Exception as e:  # the notice must never break the screens
+        log.warning("refresh report failed: %s", e)
+        return dict(run_id=None, at="", status="unknown", problems=[])
 
 
 # ---------------------------------------------------------------- app state
@@ -126,6 +136,7 @@ def meta(mode: str = "live"):
         default_statuses=[],
         rows=0,
         banks=0,
+        last_refresh=_refresh_report(),  # what did not work in the newest refresh (shown on Overview, pops up once)
     )  # always present, so the first start (no data yet) renders
     if df is not None and not df.empty:
         sber = df[df.series == S.SBER]

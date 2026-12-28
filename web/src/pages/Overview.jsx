@@ -1,6 +1,7 @@
 /* Overview tab: headline numbers, key findings, Sberbank's position and the data in use. */
 import Icon from '../components/Icon.jsx'
 import { LinkCheckButton } from '../components/LinkCheck.jsx'
+import { RefreshCard } from '../components/RefreshNotice.jsx'
 import MarketFilters from '../components/MarketFilters.jsx'
 import { DataTable, Kpi, Pill } from '../components/ui.jsx'
 import { fmtDate, periodLabel } from '../util.js'
@@ -25,7 +26,7 @@ export default function Overview({ meta, mode, f, setF, opts, theme }) {
               <div className="hero card">
                 <div className="hero-ico"><Icon name="trend" /></div>
                 <div className="hero-text">
-                  <div className="hero-kicker">{d.selected.band} · {tenor} · {mode === 'live' ? 'Live - official bank pages' : 'Raw - reference data'}{meta.as_of ? ` · Sberbank as of ${meta.as_of}` : ''}</div>
+                  <div className="hero-kicker">{d.selected.band} · {tenor} · official bank pages{meta.as_of ? ` · Sberbank as of ${meta.as_of}` : ''}</div>
                   <div className="hero-line">{h.sb_rate == null ? <>No Sberbank rate in this view. If its rates are marked as older, switch on <b>Older rates</b> under "Include rates from".</>
                     : <>Sberbank pays <b>{rate(h.sb_rate)}</b> and ranks <b>{h.rank} of {h.ranked}</b> banks{h.peer_median != null && <>, {h.gap_median_bps === 0 ? 'equal to' : <><b>{Math.abs(h.gap_median_bps).toFixed(0)} bps</b> {h.gap_median_bps > 0 ? 'above' : 'below'}</>} the market median of {rate(h.peer_median)}</>}.</>}</div>
                 </div>
@@ -54,13 +55,14 @@ export default function Overview({ meta, mode, f, setF, opts, theme }) {
               <div className="card card-pad data-card">
                 <div className="data-head"><h3 className="card-title"><Icon name="database" size={18} />Data in this view</h3>{meta.link_check && <LinkCheckButton />}</div>
                 <div className="data-meta">
-                  <span><Pill kind={mode === 'live' ? 'ok' : 'info'} icon={mode === 'live' ? 'refresh' : 'file'}>{mode === 'live' ? 'Live - bank websites' : 'Raw - reference workbook'}</Pill></span>
+                  <span><Pill kind="ok" icon="refresh">Bank websites</Pill></span>
                   {meta.as_of && <span>Sberbank rates as of <b>{meta.as_of}</b></span>}
                   <span>Updated <b>{fmtDate(meta.updated)}</b></span>
                   <span><b>{opts.banks.length}</b> banks · <b>{meta.rows.toLocaleString()}</b> published rates</span>
                 </div>
                 <div className="bank-chips">{opts.banks.map((b) => <span key={b} className={`bank-chip ${b === 'Sberbank' ? 'sber' : ''}`}>{b}</span>)}</div>
               </div>
+              <RefreshCard r={meta.last_refresh} />
             </div>
           )
         }}</Shell>)}

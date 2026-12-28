@@ -184,7 +184,9 @@ class Supervisor:
                 continue
             if r is None or not r.ok:
                 own = f"{s.bank} {s.product}" == S.SBER  # our own rates must be fresh: never carry them forward silently
-                (errors if own else warnings).append(  # one unreadable peer must not stop the whole refresh
+                # unattended production: our own last verified rates are carried (marked stale, listed as a flag) instead of stopping the refresh
+                blocks = own and not (S.AUTO_PUBLISH_FLAGGED and s.id in ctx.carried)
+                (errors if blocks else warnings).append(  # one unreadable peer must not stop the whole refresh
                     f"{s.bank} {s.product}: could not be read"
                     + (
                         (
@@ -224,12 +226,12 @@ class Supervisor:
         if errors:
             ctx.status = "blocked"
             ctx.reasons = errors + reasons
-        elif reasons or not S.AUTO_PUBLISH_CLEAN:
+        elif (reasons and not S.AUTO_PUBLISH_FLAGGED) or not S.AUTO_PUBLISH_CLEAN:
             ctx.status = "pending_review"
             ctx.reasons = reasons or ["every run needs human approval (auto-publish is off)"]
-        else:
+        else:  # clean, or flagged in unattended mode: the flags stay on the run for information
             ctx.status = "published"
-            ctx.reasons = []
+            ctx.reasons = reasons
 
     def _last_known(self, source_id: str, ctx: "RunContext"):
         """(rows, run_id) of the newest stored run (any status except rejected, at most CARRY_MAX_DAYS old) that holds this source."""
@@ -307,7 +309,7 @@ class Supervisor:
         lines += [f"- Warning: {w}" for w in d["warnings"][:4]]
         lines.append(f"- {d['n_rate_changes']} rate cell(s) differ from the last published data.")
         lines.append(
-            "- All checks passed; the live dataset was replaced automatically."
+            ("- Published automatically; the points above are for information." if d["reasons"] else "- All checks passed; the live dataset was replaced automatically.")
             if d["status"] == "published"
             else "- Check the evidence (screenshot / file) of any healed or flagged source, then approve or reject."
         )

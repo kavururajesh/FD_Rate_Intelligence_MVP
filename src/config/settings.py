@@ -107,8 +107,8 @@ SMTP_USER = _env("SMTP_USER", "")
 SMTP_PASSWORD = _env("SMTP_PASSWORD", "")
 REPORT_FROM = _env("REPORT_FROM", "")
 REPORT_TO = _env("REPORT_TO", "")  # one address or several separated by commas
-# How long a day's approved snapshot is kept, in days. 0 = for ever (the business has not fixed a limit yet); e.g. 1095 = three years
-SNAPSHOT_RETENTION_DAYS = int(_env("SNAPSHOT_RETENTION_DAYS", "0"))
+# How long a day's snapshot is kept, in days (the date filter offers these days). 0 = for ever. The newest day is never removed.
+SNAPSHOT_RETENTION_DAYS = int(_env("SNAPSHOT_RETENTION_DAYS", "30"))
 KEEP_RUNS = int(_env("KEEP_RUNS", "60"))  # compact rate history (numbers only) kept for trend charts
 
 # ---------------- Agent behaviour ----------------
@@ -124,6 +124,10 @@ AUTO_PUBLISH_CLEAN = _bool(
     "AUTO_PUBLISH_CLEAN", True
 )  # True = a clean, validated refresh replaces the live dataset automatically; flagged runs wait for a reviewer
 MAX_RATE_MOVE_PP = float(_env("MAX_RATE_MOVE_PP", "1.0"))  # a bigger move vs the published rate needs human review
+# True = unattended production: a run with review flags (a bank carried forward as stale, a healed layout, a big rate move, an
+# effective-date mismatch) is still published automatically and the flags are kept on the run. Errors still block - e.g. our own
+# Sberbank page unreadable or a failed data check - and then the previous data stays live. False = flagged runs wait for "approve".
+AUTO_PUBLISH_FLAGGED = _bool("AUTO_PUBLISH_FLAGGED", True)
 
 # ---------------- Finance domain ----------------
 # A bank whose page cannot be read: reuse its newest earlier rates (marked stale) when they are at most this old; never invent a rate

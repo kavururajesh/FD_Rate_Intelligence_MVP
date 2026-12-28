@@ -76,6 +76,33 @@ def test_failed_source_is_carried_forward_and_sber_failure_blocks(store, browser
         FDService(store, OfflineLLM(), files).approve("run3")
 
 
+def test_unattended_mode_publishes_flagged_runs_without_approval(store, browser, fixture_site, files, tmp_path, monkeypatch):
+    from src.config import settings as S
+
+    monkeypatch.setattr(S, "AUTO_PUBLISH_FLAGGED", True)  # production: no one approves by hand
+    monkeypatch.setattr(S, "CONFIRMED_DIR", tmp_path / "no_confirmations")
+    ctx = stage(store, browser, fixture_site, files)  # first run with calibrated layouts: flagged, still published
+    assert ctx.status == "published" and ctx.reasons and store.published_ids() == ["run1"]
+    assert store.get_spec("sbi_bulk")  # the healed layout is trusted from now on
+    srcs = load_sources()
+    for s in srcs:
+        if s.id == "rbl_callable":
+            s.url = fixture_site + "/does-not-exist.pdf"
+    ctx = Supervisor(OfflineLLM(), store, browser, Trace("run2", store), files).run("run2", srcs, "local")
+    assert ctx.status == "published" and "rbl_callable" in ctx.carried
+    assert store.published_ids()[0] == "run2"
+    assert (ctx.df[ctx.df.source_id == "rbl_callable"].status == "stale").all()
+    assert any("carried-forward" in r and "rbl_callable" in r for r in ctx.reasons)
+    srcs = load_sources()
+    for s in srcs:
+        if s.id == "sber_corporate":
+            s.url = fixture_site + "/missing.html"
+    ctx = Supervisor(OfflineLLM(), store, browser, Trace("run3", store), files).run("run3", srcs, "local")
+    assert ctx.status == "published" and "sber_corporate" in ctx.carried  # our own page unreadable: last verified rates, marked stale
+    assert (ctx.df[ctx.df.source_id == "sber_corporate"].status == "stale").all()
+    assert any("sber_corporate" in r for r in ctx.reasons)
+
+
 def test_agent_falls_back_when_llm_is_down(store, browser, fixture_site, files):
     from src.llm.client import LLMError
     from src.llm.offline import ScriptedLLM

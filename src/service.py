@@ -82,6 +82,42 @@ class FDService:
         except PromotionError as e:
             raise ValueError(str(e)) from e
 
+    def refresh_report(self) -> dict:
+        """What did not work in the newest refresh, for the notice on Overview: every bank table that could not be read, a refresh
+        that was stopped or is waiting, and a day without any refresh. problems == [] means everything worked."""
+        from datetime import date
+
+        runs = self.store.list_runs(1)
+        if not len(runs):
+            return dict(run_id=None, at="", status="none", problems=["No refresh has run yet - rates appear after the first scheduled refresh."])
+        run = self.store.get_run(runs.run_id.iloc[0]) or {}
+        try:  # what the run really holds for each source (carried = 'stale', business-confirmed = any other status)
+            held = self.store.load_rates(run["run_id"]).groupby("source_id").status.agg(set).to_dict() if run.get("run_id") else {}
+        except Exception:
+            held = {}
+        listed = load_sources(include_disabled=True)
+        names = {s.id: f"{s.bank} {s.product}" for s in listed}
+        order = {s.id: i for i, s in enumerate(listed)}  # the bank list's order, so the notice reads the same every time
+        problems = []
+        if run.get("status") == "blocked":
+            why = (run.get("reasons") or ["a data check failed"])[0]
+            problems.append(f"The refresh was stopped ({why}). The previous rates are still shown; the next scheduled refresh tries again.")
+        elif run.get("status") == "pending_review":
+            problems.append("The refresh is waiting for approval (AUTO_PUBLISH_FLAGGED is off). The previous rates are still shown.")
+        for r in sorted(run.get("sources") or [], key=lambda x: (order.get(x["source_id"], len(order)), x["source_id"])):
+            if r.get("ok"):
+                continue
+            err = ((r.get("detail") or {}).get("errors") or [""])[0]
+            err = err.split(": ", 1)[-1][:160] if err else ""
+            st = held.get(r["source_id"]) or set()
+            kept = ("no rates are shown for it" if not st else "its last verified rates are shown, marked as older" if st <= {"stale"}
+                    else "the rates a person confirmed against the official page are shown")
+            problems.append(f"{names.get(r['source_id'], r['source_id'])}: could not be read - {kept}." + (f" Reason: {err}" if err else ""))
+        day = str(run.get("created") or "")[:10]
+        if day and day < date.today().isoformat():
+            problems.append(f"No refresh has run today (last refresh: {day}). Check the daily schedule on the server.")
+        return dict(run_id=run.get("run_id"), at=run.get("created", ""), status=run.get("status", ""), problems=problems)
+
     def import_history(self, other_db) -> list[str]:
         """Adds missing stored days from another copy of the database; the live data set follows when one of them is the newest day."""
         added = self.store.import_days(other_db)
@@ -102,10 +138,18 @@ class FDService:
 
     # ---------- analyst ----------
     def raw_data(self):
-        """(manifest, rates) of the RAW dataset = the shared reference workbook converted to our standard table."""
+        """(manifest, rates) of the RAW dataset = the shared reference workbook converted to our standard table.
+        A source switched off in config/banks.yaml is left out here too, so a bank that is off appears on no screen."""
         from src.domain import raw_workbook
+        from src.tools.sources import load_sources
 
-        return raw_workbook.load()
+        man, df = raw_workbook.load()
+        off = {s.id for s in load_sources(include_disabled=True) if not s.enabled}
+        if df is None or not off or not df.source_id.isin(off).any():
+            return man, df
+        df = df[~df.source_id.isin(off)].reset_index(drop=True)
+        man = dict(man, rows=int(len(df)), banks=int(df.source_id.nunique()), sources=[x for x in man.get("sources", []) if x.get("id") not in off])
+        return man, df
 
     def manifest(self, mode="live"):
         return (self.raw_data()[0] if mode == "raw" else self.files.manifest()) or {}
@@ -182,7 +226,7 @@ class FDService:
     def ask(self, question: str, run_id=None, include_stale=False, mode="live", user: str | None = None) -> Answer:
         _, df, prev = self.data(run_id, mode)
         if df is None or df.empty:
-            return Answer("No Live data yet - it appears after the daily scheduled refresh. Switch to Raw meanwhile.", grounded=False, status="no_data")
+            return Answer("No rates yet - they appear after the daily scheduled refresh.", grounded=False, status="no_data")
         return AnalystAgent(self.llm, df, prev, self.memory_for(user), history=lambda: self.store.history() if mode == "live" else []).ask(
             question, include_stale
         )

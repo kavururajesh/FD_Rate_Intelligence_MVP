@@ -58,7 +58,7 @@ def test_real_scraper_output_converts_to_canonical(name):
     from src.tools.sources import load_sources
 
     raw = pd.read_excel(FIX / f"{name}.xlsx", sheet_name="Rates")
-    srcs = [s for s in load_sources(S.BANKS_FILE) if s.scraper == name]
+    srcs = [s for s in load_sources(S.BANKS_FILE, include_disabled=True) if s.scraper == name]  # a bank switched off keeps a working converter
     assert srcs
     for s in srcs:
         df = adapter.to_canonical(raw, s, name)
