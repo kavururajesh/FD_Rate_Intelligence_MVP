@@ -18,8 +18,8 @@ export default function CompareDays({ mode, f, theme, askChart, opts }) {
   const enough = mode === 'live' && stored.length > 1
   const q = usePage('days', mode, { ...f, date: null }, { date_from: d1, date_to: d2, amount: f.amount, tenor: f.tenor, day: f.day }, enough && d1 !== d2)
   if (!enough) return (
-    <div className="empty card"><div className="ico"><Icon name="clock" /></div><h2>{mode === 'raw' ? 'Comparing dates needs Live data' : 'One more stored day is needed'}</h2>
-      <p>{mode === 'raw' ? 'Raw is one fixed reference set, so it has no history. Switch to Live (top right) to compare two days.' : `Every approved Live refresh stores that day's rates and never overwrites an earlier day. ${stored.length ? `Stored so far: ${dayLabel(stored[0])}.` : 'No day is stored yet.'} After the next day's refresh, both days can be compared here.`}</p></div>)
+    <div className="empty card"><div className="ico"><Icon name="clock" /></div><h2>One more stored day is needed</h2>
+      <p>{`Every refresh stores that day's rates and never overwrites an earlier day. ${stored.length ? `Stored so far: ${dayLabel(stored[0])}.` : 'No day is stored yet.'} After the next day's refresh, both days can be compared here.`}</p></div>)
   return (
     <div className="grid">
       <div className="card card-pad day-pick">

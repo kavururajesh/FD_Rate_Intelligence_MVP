@@ -88,12 +88,18 @@ def test_old_database_without_checks_is_upgraded_without_losing_rows(tmp_path, b
     assert len(st.load_rates("old1")) == 50 and st.snapshot_days()[0]["date"] == "2026-12-01"
 
 
-def test_retention_is_off_by_default_and_expires_old_days_when_set(store):
-    assert S.SNAPSHOT_RETENTION_DAYS == 0 and len(store.snapshot_days()) == 3  # kept for ever until the business sets a limit
+def test_retention_keeps_one_month_and_expires_older_days(store):
+    store.prune(retention_days=0)  # 0 = keep for ever
+    assert len(store.snapshot_days()) == 3
     from datetime import date
 
     store.prune(retention_days=(date.today() - date(2026, 12, 8)).days)  # a limit that ends on 8 Dec, whatever day the test runs: only 7 Dec expires
     assert [d["date"] for d in store.snapshot_days()] == ["2026-12-09", "2026-12-08"] and store.snapshot_on("2026-12-07") == (None, None)
+
+
+def test_retention_never_removes_the_newest_day(store):
+    store.prune(retention_days=1)  # every stored day is older than one day ...
+    assert [d["date"] for d in store.snapshot_days()] == ["2026-12-09"]  # ... but the newest stays: it is what the screens show
 
 
 def _tables(store, base):

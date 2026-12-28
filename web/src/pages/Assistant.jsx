@@ -45,14 +45,12 @@ export default function Assistant({ meta, theme, mode, setMode, f }) {
   useEffect(() => { if (box.current) { box.current.style.height = 'auto'; box.current.style.height = Math.min(140, box.current.scrollHeight) + 'px' } }, [text])
 
   const first = useRef(true)
-  useEffect(() => {                                                    // a new data set starts a new conversation, so answers never mix Raw and Live
+  useEffect(() => {                                                    // a new data set starts a new conversation
     if (first.current) { first.current = false; return }
     setChat([]); api.chatReset().catch(() => {})
   }, [mode])
 
-  if (!meta.has_data) return <div className="content"><Empty icon="chat" title={mode === 'live' ? 'No Live data yet' : 'The Raw data set is not loaded'}
-    action={mode === 'live' && meta.datasets?.raw?.has_data && <button className="btn primary" onClick={() => setMode('raw')}><Icon name="database" size={16} />Switch to Raw data</button>}>
-    {mode === 'live' ? 'Live data appears after the daily scheduled refresh. Meanwhile you can ask questions about the Raw data set.' : 'Place the reference workbook in samples/ and restart the application.'}</Empty></div>
+  if (!meta.has_data) return <div className="content"><Empty icon="chat" title="No rates yet">Questions can be asked once the first scheduled refresh has collected the bank rates.</Empty></div>
 
   const send = async (q) => {
     const question = (q ?? text).trim()
@@ -89,7 +87,7 @@ export default function Assistant({ meta, theme, mode, setMode, f }) {
           {chat.length > 0 && <button className="btn ghost icon-only" onClick={clear} title="Clear conversation" aria-label="Clear conversation"><Icon name="trash" /></button>}
           <button className="send" onClick={() => send()} disabled={!text.trim() || busy} aria-label="Send"><Icon name="send" size={19} /></button>
         </div>
-        <div className="tiny">Answers use only the {mode === 'live' ? 'Live' : 'Raw'} data set (updated {meta.updated ? meta.updated.slice(0, 16).replace('T', ' ') : '–'}) · every figure is checked against the data · Enter to send</div>
+        <div className="tiny">Answers use only the collected bank rates (updated {meta.updated ? meta.updated.slice(0, 16).replace('T', ' ') : '–'}) · every figure is checked against the data · Enter to send</div>
       </div></div>
     </div>
   )

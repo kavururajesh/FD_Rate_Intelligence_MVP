@@ -128,3 +128,113 @@ def test_pdf_title_wins_over_a_wrong_page_heading(monkeypatch):
     monkeypatch.setattr(sbi, "pdf_to_text", lambda data: PDF_100)
     b = sbi.block_from_pdf(b"x", "u", heading="Interest Rate on Domestic Bulk Term Deposits of above ₹60Cr to ₹100Cr w.e.f. 14.11.2026")
     assert b["band"]["label"] == "Above ₹100Cr" and any("PDF is used" in n for n in b["notes"])
+
+
+# ---------------------------------------------------------------- page of 28-Dec-2026: bands as tabs, all PDFs under one heading, scanned PDFs
+TAB_PAGE = """<html><body>
+<h3>Interest Rates on Domestic Bulk Term Deposits Rs. 3 Crores to 25 Crores w.e.f 19.10.2026</h3>
+<table><thead>
+<tr><th colspan="2">Callable Deposits</th><th></th><th colspan="2">Non-callable Deposits</th></tr>
+<tr><th>Public</th><th>Senior Citizen</th><th>Tenors</th><th>Public</th><th>Senior Citizen</th></tr>
+<tr><td>4.25</td><td>4.75</td><td>7 days to 14 days</td><td colspan="2" rowspan="2"> </td></tr>
+<tr><td>4.75</td><td>5.25</td><td>15 days to 45 days</td></tr>
+<tr><td>4.85</td><td>5.35</td><td>46 days to 179 days</td><td>4.95</td><td>5.45</td></tr>
+</thead></table>
+<ul><li><a class="nav-link" href="/documents/1/Rates+for+Abv25CrTo60Cr+w.e.f.+14.11.26+Bank+Web+Site.pdf/a?t=1">Please click here to view the interest rates</a></li>
+    <li><a class="nav-link" href="/documents/1/Rates+for+Abv100CrToBelow300Cr+w.e.f.+14.11.26+Bank+Web+Site.pdf/b?t=2">Please click here to view the interest rates</a></li>
+    <li><a class="nav-link" href="/documents/1/Rates+for+400Cr%26Abv+w.e.f.+14.11.26+Bank+Web+Site.pdf/c?t=3">Please click here to view the interest rates</a></li></ul>
+<p>Green deposit <a href="/documents/1/Green-Rupee-circular.pdf">details</a></p>
+</body></html>"""
+
+
+def _ocr(title):
+    return PDF_25_60.replace("Interest Rate on Domestic Bulk Term Deposits of above ₹25Cr to ₹60Cr", title)
+
+
+def test_ocr_words_are_spaced_again():
+    assert sbi.respace("211daystolessthan300days") == "211 days to less than 300 days"
+    assert sbi.respace("5yearsandupto10years") == "5 years and up to 10 years"
+    assert sbi.respace("Above15monthstolessthan18months") == "Above 15 months to less than 18 months"
+    title = sbi.respace("InterestRateonDomesticBulkTermDepositsofabove25Crto60Crw.e.f.14.11.2026")
+    assert sbi.title_line(title) and sbi.parse_band(title)["label"] == "Above ₹25Cr to ₹60Cr" and sbi.find_effective(title) == "2026-11-14"
+
+
+@pytest.mark.parametrize(
+    "name, label",
+    [
+        ("Rates+for+Abv25CrTo60Cr+w.e.f.+28.12.26+Bank+Web+Site.pdf", "Above ₹25Cr to ₹60Cr"),
+        ("Rates+for+Abv100CrToBelow300Cr+w.e.f.+28.12.26+Bank+Web+Site.pdf", "Above ₹100Cr to below ₹300Cr"),
+        ("Rates+for+300CrToBelow400Cr+w.e.f.+28.12.26+Bank+Web+Site.pdf", "₹300Cr to below ₹400Cr"),
+        ("Rates+for+400Cr%26Abv+w.e.f.+28.12.26+Bank+Web+Site.pdf", "₹400Cr and above"),
+        ("Rates+for+Abv25Cr+to+Rs+60+Cr.pdf", "Above ₹25Cr to ₹60Cr"),
+    ],
+)
+def test_band_is_read_from_the_pdf_file_name(name, label):
+    assert sbi.band_from_link(f"https://sbi.bank.in/documents/1/{name}/uuid?t=1")["label"] == label
+
+
+def test_band_from_file_name_is_none_for_other_pdfs():
+    assert sbi.band_from_link("https://sbi.bank.in/documents/9/Green-Rupee-circular.pdf") is None
+
+
+def test_tabbed_page_reads_the_table_and_every_scanned_pdf(monkeypatch):
+    titles = {
+        "a": "Interest Rate on Domestic Bulk Term Deposits of above ₹25Cr to ₹60Cr",
+        "b": "Interest Rate on Domestic Bulk Term Deposits of above ₹100Cr to below ₹300Cr",
+        "c": "Interest Rate on Domestic Bulk Term Deposits of ₹400Cr and above",
+    }
+    got = []
+    monkeypatch.setattr(sbi, "pdf_to_text", lambda data: "")  # scanned: no text layer
+    monkeypatch.setattr(sbi, "ocr_text", lambda data: (_ocr(titles[data.decode()]), 0.95))
+
+    def get(url):
+        got.append(url)
+        return url.split("/")[-1].split("?")[0].encode()
+
+    blocks, _ = sbi.collect(TAB_PAGE, get, "https://sbi.bank.in/web/x")
+    assert [(b["band"]["label"], b["kind"], len(b["rows"])) for b in blocks] == [
+        ("₹3Cr to ₹25Cr", "html", 3),
+        ("Above ₹25Cr to ₹60Cr", "pdf", 16),
+        ("Above ₹100Cr to below ₹300Cr", "pdf", 16),
+        ("₹400Cr and above", "pdf", 16),
+    ]
+    assert not any("Green" in u for u in got)  # a PDF without a band is not a rate sheet: never downloaded
+    assert all(any("OCR" in n for n in b["notes"]) for b in blocks[1:])
+
+
+def test_uncertain_ocr_is_never_used(monkeypatch):
+    monkeypatch.setattr(sbi, "pdf_to_text", lambda data: "")
+    monkeypatch.setattr(sbi, "ocr_text", lambda data: (PDF_25_60, 0.5))
+    b = sbi.block_from_pdf(b"x", "u", link_band=sbi.parse_band("above 25 Cr to 60 Cr"))
+    assert b["rows"] == [] and any("NOT used" in n for n in b["notes"])
+
+
+def test_ocr_rows_that_fail_the_checks_are_never_used(monkeypatch):
+    bad = PDF_25_60.replace("6.25 6.15 46 days to 90 days", "62.5 6.15 46 days to 90 days")  # a dropped decimal point
+    monkeypatch.setattr(sbi, "pdf_to_text", lambda data: "")
+    monkeypatch.setattr(sbi, "ocr_text", lambda data: (bad, 0.99))
+    assert sbi.block_from_pdf(b"x", "u")["rows"] == []
+
+
+def test_title_and_file_name_must_agree(monkeypatch):
+    monkeypatch.setattr(sbi, "pdf_to_text", lambda data: PDF_25_60)
+    b = sbi.block_from_pdf(b"x", "u", link_band=sbi.parse_band("above 60 Cr to 100 Cr"))
+    assert b["rows"] == [] and any("file name" in n for n in b["notes"])
+
+
+def test_scanned_pdf_without_an_ocr_engine_is_reported(monkeypatch):
+    monkeypatch.setattr(sbi, "pdf_to_text", lambda data: "")
+    monkeypatch.setattr(sbi, "ocr_text", lambda data: ("", 0.0))
+    b = sbi.block_from_pdf(b"x", "u", link_band=sbi.parse_band("above 25 Cr to 60 Cr"))
+    assert b["rows"] == [] and any("rapidocr" in n for n in b["notes"])
+
+
+def test_sbi_saves_nothing_when_one_band_cannot_be_read(monkeypatch, tmp_path):
+    monkeypatch.setattr(sbi, "pdf_to_text", lambda data: "")
+    monkeypatch.setattr(sbi, "ocr_text", lambda data: ((_ocr("Interest Rate on Domestic Bulk Term Deposits of above ₹25Cr to ₹60Cr"), 0.95) if data == b"a" else ("", 0.0)))
+    html = tmp_path / "page.html"
+    html.write_text(TAB_PAGE, encoding="utf-8")
+    monkeypatch.setattr(sbi, "run_browser", lambda *a: sbi.collect(TAB_PAGE, lambda u: u.split("/")[-1].split("?")[0][:1].encode() if "Abv25" in u else b"z", "https://sbi.bank.in/web/x") + (TAB_PAGE, None))
+    with pytest.raises(SystemExit) as e:
+        sbi.main(["--out-dir", str(tmp_path)])
+    assert "not every amount band" in str(e.value) and not list(tmp_path.glob("*.xlsx"))

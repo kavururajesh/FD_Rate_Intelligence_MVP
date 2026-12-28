@@ -135,5 +135,5 @@ def test_live_config_is_wide_and_well_formed():
     from src.config import settings as S
 
     live = load_sources(S.BANKS_FILE)
-    assert len({s.bank for s in live}) >= 16 and len({s.id for s in live}) == len(live)  # all enabled banks, ids unique
+    assert len({s.bank for s in live}) >= 15 and len({s.id for s in live}) == len(live)  # all enabled banks (Bank of Maharashtra is off), ids unique
     assert all(s.url.startswith("https://") and s.kind in ("browser", "pdf", "html") for s in live)

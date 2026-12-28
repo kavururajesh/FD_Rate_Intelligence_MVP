@@ -37,7 +37,7 @@ import sys
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import unquote_plus, urljoin, urlparse
 
 import pandas as pd
 
@@ -51,6 +51,7 @@ TENOR_CELL = re.compile(r"\b(day|days|month|months|year|years)\b", re.I)
 TITLE_RE = re.compile(r"bulk\s+term\s+deposits?", re.I)
 PDF_ROW = re.compile(r"^\s*(\d+\.\d+)\s+(\d+\.\d+)\s+(.+?)\s+(NA|\d+\.\d+)\s+(NA|\d+\.\d+)\s*$")
 RATE_RANGE = (2.0, 12.0)  # anything outside is reported as suspicious
+OCR_MIN_SCORE = 0.90  # scanned PDFs: every rate row must be read at least this certainly, else the band is not used
 
 
 # --------------------------------------------------------------------------- tenor parsing (same rules as the other scripts)
@@ -212,6 +213,65 @@ def pdf_to_text(data):
         sys.exit("Install a PDF reader:  pip install pdfplumber")
 
 
+def respace(s):
+    """OCR drops the spaces of a scanned table: '211daystolessthan300days' -> '211 days to less than 300 days',
+    'DepositsofaboveZ25Crto60Crw.e.f.' -> '... above 25 Cr to 60 Cr w.e.f.'. Used only on OCR text."""
+    s = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(s))
+    s = re.sub(r"(?<=\d)(?=[A-Za-z₹])|(?<=[A-Za-z₹])(?=\d)", " ", s)
+    s = re.sub(r"(?i)(?<=\d)\s*cr(?!ores?\b)(?=[a-z&]|\s|$)", " Cr ", s)
+    for a, b in (("lessthan", " less than "), ("andupto", " and up to "), ("andabove", " and above ")):
+        s = re.sub(a, b, s, flags=re.I)
+    s = re.sub(r"(?i)\b(days?|months?|years?)(to|and)\b", r"\1 \2", s)
+    return re.sub(r"[ \t]+", " ", s).strip()
+
+
+_OCR = None
+
+
+def ocr_text(data):
+    """(text, lowest certainty of any rate row) of a scanned PDF that has no text layer, rebuilt line by line from the OCR boxes.
+    ('', 0.0) when the OCR engine is not installed (pip install rapidocr_onnxruntime)."""
+    global _OCR
+    try:
+        import numpy as np
+        import pypdfium2
+        from rapidocr_onnxruntime import RapidOCR
+    except ImportError:
+        return "", 0.0
+    if _OCR is None:
+        _OCR = RapidOCR()
+    lines, worst = [], 1.0
+    doc = pypdfium2.PdfDocument(data)
+    for page in doc:
+        found, _ = _OCR(np.array(page.render(scale=3).to_pil().convert("RGB")))
+        boxes = sorted(((b[0][1] + b[2][1]) / 2, b[0][0], b[2][1] - b[0][1], txt, sc) for b, txt, sc in found or [])
+        cur = []
+        for bx in boxes + [None]:
+            if cur and (bx is None or abs(bx[0] - cur[-1][0]) > max(8, bx[2] / 2)):  # a new line starts
+                cur.sort(key=lambda x: x[1])
+                ln = respace(" ".join(x[3] for x in cur))
+                if PDF_ROW.match(ln):
+                    worst = min(worst, min(x[4] for x in cur))
+                lines.append(ln)
+                cur = []
+            if bx is not None:
+                cur.append(bx)
+    doc.close()
+    return "\n".join(lines), worst
+
+
+def band_from_link(href):
+    """Amount band written in the PDF's file name, e.g. 'Rates+for+Abv100CrToBelow300Cr+w.e.f.+28.12.26.pdf' -> above 100 to below 300 Cr.
+    A second, independent reading of the band (the PDF title is the first); None if the name gives none."""
+    name = next((unquote_plus(x) for x in urlparse(href).path.split("/") if re.search(r"\.pdf$", x, re.I)), "")
+    if not re.search(r"\d\s*cr", name, re.I):
+        return None
+    s = re.sub(r"Abv", " above ", name)
+    s = re.sub(r"(?<=Cr)\s*To\s*", " to ", s)
+    s = re.sub(r"Below", " below ", s).replace("&", " & ")
+    return parse_band(re.sub(r"(?<=[a-z])(?=\d)", " ", s))
+
+
 def checks(rows):
     """Problems a person must look at: tenor gaps/overlaps, unreadable tenors, rates outside a sane range."""
     out, prev = [], None
@@ -353,12 +413,29 @@ def block_from_table(sec, source):
     return dict(band=sec["band"], rows=rows, kind="html", effective=sec["effective"], source=source, heading=sec["heading"], notes=[]) if rows else None
 
 
-def block_from_pdf(data, source, heading="", fallback_name=""):
-    """One PDF -> one block. The band and date come from the PDF's own title (the document of record) and are cross-checked with the page heading."""
-    txt = pdf_to_text(data)
+def block_from_pdf(data, source, heading="", fallback_name="", link_band=None):
+    """One PDF -> one block. The band and date come from the PDF's own title (the document of record) and are cross-checked with the page
+    heading and the PDF's file name. A scanned PDF (no text) is read by OCR and used only when every rate row is read with certainty."""
+    txt, ocr, score = pdf_to_text(data), False, 1.0
+    if not pdf_rows(txt):
+        o, score = ocr_text(data)
+        if o:
+            txt, ocr = o, True
     title = title_line(txt)
-    band = parse_band(title) or (parse_band(heading) if heading else None)
+    band = parse_band(title) or link_band or (parse_band(heading) if heading else None)
     notes = []
+    rows = pdf_rows(txt)
+    if ocr:
+        notes.append(f"scanned PDF read by OCR (lowest certainty on a rate row: {score:.2f})")
+        if score < OCR_MIN_SCORE or checks(rows):
+            notes.append("the OCR result is not certain enough or fails the row checks - band NOT used")
+            rows = []
+    elif not txt.strip():
+        notes.append("scanned PDF and no OCR engine installed (pip install rapidocr_onnxruntime) - band NOT used")
+    tb = parse_band(title) if title else None
+    if tb and link_band and (tb["amount_min_cr"], tb["amount_max_cr"]) != (link_band["amount_min_cr"], link_band["amount_max_cr"]):
+        notes.append(f"PDF title says '{tb['label']}' but its file name says '{link_band['label']}' - band NOT used")
+        rows = []
     if not title:
         notes.append("PDF has no recognisable title - band taken from the page heading" if band else "PDF has no recognisable title and no band")
     eff = find_effective(title) or (find_effective(heading) if heading else "")
@@ -371,35 +448,52 @@ def block_from_pdf(data, source, heading="", fallback_name=""):
             notes.append(f"page heading date {he} differs from the PDF date {eff} - the PDF date is used")
     if band is None:
         band = dict(lo=None, hi=None, amount_min_cr=None, amount_max_cr=None, label=fallback_name or "unknown band")
-    return dict(band=band, rows=pdf_rows(txt), kind="pdf", effective=eff, source=source, heading=heading or title, notes=notes, text=txt)
+    return dict(band=band, rows=rows, kind="pdf", effective=eff, source=source, heading=heading or title, notes=notes, text=txt)
 
 
 def collect(html, get_pdf, base_url=URL, out_dir=None, stamp=""):
     """Every band on the page: the HTML table where the page has one, else the PDF linked under the band's heading.
     get_pdf(url) -> bytes. Returns (blocks, sections)."""
     sections = page_sections(html, base_url)
-    blocks = []
+    blocks, seen = [], set()
+
+    def key(band):
+        return (band["amount_min_cr"], band["amount_max_cr"])
+
     for sec in sections:
-        b = block_from_table(sec, base_url) if not sec["pdf_urls"] else None
+        b = block_from_table(sec, base_url)  # the 3-25 Cr table is on the page itself
         if b:
             blocks.append(b)
+            seen.add(key(b["band"]))
             print(f"  {sec['band']['label']}: page table, {len(b['rows'])} tenor rows, effective {b['effective'] or '?'}")
-            continue
-        if not sec["pdf_urls"]:
+        if not b and not sec["pdf_urls"]:
             print(f"  {sec['band']['label']}: heading found but no table and no PDF link")
-            continue
-        href = sec["pdf_urls"][0]
-        try:
-            data = get_pdf(href)
-        except Exception as e:
-            print(f"  {sec['band']['label']}: PDF {href} could not be downloaded: {str(e).splitlines()[0][:100]}")
-            continue
-        b = block_from_pdf(data, href, sec["heading"])
-        if out_dir is not None:
-            fn = Path(out_dir) / f"sbi_{re.sub(r'[^A-Za-z0-9]+', '_', b['band']['label']).strip('_')}_{stamp}.pdf"
-            fn.write_bytes(data)
-        print(f"  {b['band']['label']}: PDF {len(data) // 1024} KB, {len(b['rows'])} tenor rows, effective {b['effective'] or '?'}")
-        blocks.append(b)
+        # Every rate PDF under the heading: SBI now lists all bands as tabs under ONE heading, each tab linking its own PDF.
+        # The band comes from the PDF itself / its file name; the heading is used only when it is the section's one and only PDF.
+        single = len(sec["pdf_urls"]) == 1 and not b
+        for href in sec["pdf_urls"]:
+            lb = band_from_link(href)
+            if lb and key(lb) in seen:
+                continue
+            if lb is None and not single:
+                continue  # not a rate sheet (circular, charges ...)
+            try:
+                data = get_pdf(href)
+            except Exception as e:
+                print(f"  {(lb or sec['band'])['label']}: PDF {href} could not be downloaded: {str(e).splitlines()[0][:100]}")
+                blocks.append(dict(band=lb or sec["band"], rows=[], kind="pdf", effective="", source=href, heading=sec["heading"], notes=["PDF could not be downloaded"]))
+                continue
+            b = block_from_pdf(data, href, sec["heading"] if single else "", link_band=lb)
+            if b["band"]["amount_min_cr"] is not None and key(b["band"]) in seen:
+                continue
+            if out_dir is not None:
+                fn = Path(out_dir) / f"sbi_{re.sub(r'[^A-Za-z0-9]+', '_', b['band']['label']).strip('_')}_{stamp}.pdf"
+                fn.write_bytes(data)
+            print(f"  {b['band']['label']}: PDF {len(data) // 1024} KB, {len(b['rows'])} tenor rows, effective {b['effective'] or '?'}"
+                  + "".join(f"\n      note: {n}" for n in b["notes"]))
+            blocks.append(b)
+            if b["band"]["amount_min_cr"] is not None:
+                seen.add(key(b["band"]))
     return blocks, sections
 
 
@@ -526,7 +620,8 @@ def main(argv=None):
         )
         cover += [f"{b['band']['label']}: {n}" for n in b.get("notes", []) + checks(b["rows"])]
     read = {(b["band"]["amount_min_cr"], b["band"]["amount_max_cr"]) for b in blocks if b["rows"]}
-    listed = [s for s in sections if s["band"]]
+    listed = [s for s in sections if s["band"]] + [dict(band=b["band"]) for b in blocks if b["kind"] == "pdf" and b["band"]["amount_min_cr"] is not None]
+    listed = list({(s["band"]["amount_min_cr"], s["band"]["amount_max_cr"]): s for s in listed}.values())
     missing = [s["band"]["label"] for s in listed if (s["band"]["amount_min_cr"], s["band"]["amount_max_cr"]) not in read]
     if missing:
         cover.append(f"MISSING: the page lists {len(listed)} amount bands but these were not read: {', '.join(missing)}")
@@ -538,6 +633,13 @@ def main(argv=None):
     for (_l1, h1, n1), (l2, _h2, n2) in zip(edges, edges[1:]):
         if abs(h1 - l2) > 1e-9:
             cover.append(f"amount bands do not join: '{n1}' ends at {h1:g} Cr but '{n2}' starts at {l2:g} Cr")
+    unreadable = [b["band"]["label"] for b in blocks if not b["rows"]]
+    if (a.html or not a.pdf) and (missing or unreadable or any(c.startswith("amount bands do not join") for c in cover)):
+        sys.exit(  # never save PART of SBI: the pipeline then keeps SBI's last verified rates (marked stale) instead
+            "SBI: not every amount band could be read - nothing saved ("
+            + "; ".join([f"missing {m}" for m in missing] + [f"unreadable {u}" for u in unreadable if u not in missing] + [c for c in cover if c.startswith("amount bands")])[:400]
+            + ")"
+        )
     effs = sorted({b["effective"] for b in blocks if b["effective"]})
     if len(effs) > 1:
         cover.append(f"The bands have different effective dates: {', '.join(effs)} (each band keeps its own date).")

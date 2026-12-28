@@ -85,7 +85,7 @@ Plain SQL that SQLite and PostgreSQL both accept.
 
 * **Current rates** = the latest approved snapshot. **Historical rates** = the snapshot of the chosen date (`Store.snapshot_on(day)`), exactly that day – never a neighbour.
 * **Comparing days** uses the same columns: `Store.rate_history()` stacks snapshots with a `snapshot_date` column.
-* **Retention** is configurable: `SNAPSHOT_RETENTION_DAYS` (0 = keep for ever, until the business decides; e.g. 1095 = 3 years). Working runs (blocked, rejected, same-day duplicates) are pruned by `KEEP_RUNS`; an approved snapshot is never pruned unless retention says so.
+* **Retention** is configurable: `SNAPSHOT_RETENTION_DAYS` (default 30 days; 0 = keep for ever). The newest day is never removed. Working runs (blocked, rejected, same-day duplicates) are pruned by `KEEP_RUNS`; an approved snapshot is never pruned unless retention says so.
 * **Upgrades:** an older database is upgraded automatically on start (rates are copied into the checked table; nothing is lost).
 * **PostgreSQL later:** swap `sqlite3` for a PostgreSQL driver in `Store._conn()`; change `REAL/INTEGER/TEXT` to `NUMERIC/INTEGER/DATE-or-TEXT`; `_upgrade_rates` is SQLite-specific (it reads `sqlite_master`) and is replaced by a normal migration tool. No business-model change.
 

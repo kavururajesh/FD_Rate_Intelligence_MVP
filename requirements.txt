@@ -5,6 +5,7 @@ pandas>=2.1
 numpy>=1.26
 lxml>=5.0              # HTML tables (pandas.read_html)
 pdfplumber>=0.11       # PDF rate tables
+rapidocr_onnxruntime>=1.4  # scanned (picture-only) rate PDFs, e.g. SBI since 28-Dec-2026; on Ubuntu also: apt install libgl1
 playwright>=1.45       # dynamic bank pages, driven through the installed Edge/Chrome
 PyYAML>=6.0
 openpyxl>=3.1          # Excel read/write

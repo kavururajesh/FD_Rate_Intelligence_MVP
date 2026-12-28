@@ -256,7 +256,7 @@ banks:
 
 - id: bom
   name: Bank of Maharashtra
-  enabled: true
+  enabled: false  # switched off 28-Dec-2026: the page no longer matched the scraper; left out of Live and Raw until it is re-verified
   wave: 2
   base_url: https://bankofmaharashtra.bank.in/
   rate_page: https://bankofmaharashtra.bank.in/domestic-term-deposits

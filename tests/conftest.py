@@ -5,6 +5,8 @@ from pathlib import Path
 os.environ["LLM_MODE"] = "offline"
 os.environ.setdefault("BROWSER_CHANNEL", "msedge")  # tries installed Edge first, then bundled Chromium
 os.environ["SOURCE_MODE"] = "local"
+os.environ["AUTO_PUBLISH_FLAGGED"] = "false"  # tests exercise the review gate; unattended mode is tested explicitly
+os.environ["SNAPSHOT_RETENTION_DAYS"] = "0"  # fixtures use fixed December 2026 dates: retention is tested explicitly, never by the calendar
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest

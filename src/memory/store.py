@@ -211,12 +211,16 @@ class Store:
 
     def prune(self, keep=KEEP_RUNS, retention_days=None):
         """Drops old working runs (blocked / rejected / duplicates of the same day) but NEVER a day's approved snapshot.
-        Snapshots are removed only when a retention period is set (SNAPSHOT_RETENTION_DAYS, 0 = keep for ever, until the business decides)."""
+        Snapshots older than SNAPSHOT_RETENTION_DAYS (default 30; 0 = keep for ever) are removed, except the newest published one."""
         retention_days = SNAPSHOT_RETENTION_DAYS if retention_days is None else retention_days
         with closing(self._conn()) as con, con:
             if retention_days and retention_days > 0:
                 limit = (datetime.now() - timedelta(days=retention_days)).date().isoformat()
-                con.execute("UPDATE runs SET status='expired' WHERE status='published' AND substr(created, 1, 10) < ?", (limit,))  # every run of an old day
+                newest = con.execute("SELECT run_id FROM runs WHERE status='published' ORDER BY created DESC LIMIT 1").fetchone()
+                con.execute(  # every run of an old day, but never the newest published one (it is what the screens show)
+                    "UPDATE runs SET status='expired' WHERE status='published' AND substr(created, 1, 10) < ? AND run_id <> ?",
+                    (limit, newest[0] if newest else ""),
+                )
                 self._sync_snapshots(con)
             ids = [r["run_id"] for r in con.execute("SELECT run_id FROM runs ORDER BY created DESC")]
             keep_ids = set(ids[:keep]) | {r["run_id"] for r in con.execute("SELECT run_id FROM daily_snapshots")}

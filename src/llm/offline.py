@@ -315,7 +315,7 @@ class OfflineLLM:
         lines += [f"- Warning: {w}" for w in d.get("warnings", [])[:3]]
         lines.append(f"- {d.get('n_rate_changes', 0)} rate cell(s) differ from the last published data.")
         lines.append(
-            "- All checks passed; the live dataset was replaced automatically."
+            ("- Published automatically; the points above are for information." if d.get("reasons") else "- All checks passed; the live dataset was replaced automatically.")
             if d.get("status") == "published"
             else "- Before approving: open the evidence for any healed or flagged source and confirm the rates match the bank page."
         )
